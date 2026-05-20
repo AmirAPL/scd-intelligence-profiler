@@ -1,0 +1,2648 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCD Intelligence Profiler</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0f;
+  --surface: #111118;
+  --surface2: #1a1a24;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.13);
+  --text: #e8e6f0;
+  --muted: #6b6880;
+  --accent: #9b8ff5;
+  --accent2: #c084fc;
+  --gold: #e8b86d;
+  --teal: #5ecfb0;
+  --coral: #f0826a;
+  --pink: #e87aad;
+  --blue: #6aacf0;
+  --amber: #f0b96a;
+
+  --fsiq: #9b8ff5;
+  --fseq: #e87aad;
+  --fssq: #5ecfb0;
+  --fsaq: #f0826a;
+  --str: #6aacf0;
+  --psy: #f0b96a;
+  --dec: #c084fc;
+  --man: #e8b86d;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── NOISE OVERLAY ── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 0; opacity: 0.5;
+}
+
+/* ── LAYOUT ── */
+.app { position: relative; z-index: 1; max-width: 1140px; margin: 0 auto; padding: 0 2rem 4rem; }
+
+/* ── HEADER ── */
+header {
+  padding: 3rem 0 2rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 3rem;
+  display: flex; align-items: flex-end; justify-content: space-between;
+}
+.logo { display: flex; flex-direction: column; gap: 4px; }
+.logo-title {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(28px, 4vw, 42px);
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1;
+}
+.logo-title em { font-style: italic; color: var(--accent); }
+.logo-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+.header-score {
+  text-align: right;
+}
+.header-score .big-num {
+  font-family: 'DM Serif Display', serif;
+  font-size: 48px;
+  color: var(--accent);
+  line-height: 1;
+}
+.header-score .big-label { font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+
+/* ── TABS ── */
+.tabs { display: flex; gap: 0; margin-bottom: 2.5rem; border-bottom: 1px solid var(--border); }
+.tab {
+  padding: 10px 20px;
+  font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s; background: none; border-top: none; border-left: none; border-right: none;
+  font-family: 'DM Mono', monospace;
+}
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ── MAIN GRID ── */
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 2rem;
+  align-items: start;
+}
+
+/* ── SECTION PANELS ── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.panel-head {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.panel-head-title { font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.panel-body { padding: 20px; }
+
+/* ── CATEGORY SLIDERS ── */
+.cat-group { margin-bottom: 28px; }
+.cat-group:last-child { margin-bottom: 0; }
+.group-label {
+  font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase;
+  color: var(--muted); margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.group-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.slider-item { margin-bottom: 16px; }
+.slider-item:last-child { margin-bottom: 0; }
+.slider-meta {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 6px;
+}
+.slider-name { font-size: 12px; color: var(--text); }
+.slider-desc { font-size: 10px; color: var(--muted); margin-top: 1px; }
+.slider-val {
+  font-size: 14px; font-weight: 500;
+  min-width: 36px; text-align: right;
+}
+.slider-track {
+  position: relative; height: 4px;
+  background: var(--surface2);
+  border-radius: 2px;
+  margin-bottom: 4px;
+}
+.slider-fill {
+  position: absolute; top: 0; left: 0; height: 100%;
+  border-radius: 2px;
+  transition: width 0.15s ease;
+}
+input[type=range] {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 100%; opacity: 0; cursor: pointer;
+  height: 20px; margin: 0;
+}
+
+/* ── RADAR CHART ── */
+#radar-wrap { position: relative; }
+#radar-svg { width: 100%; display: block; }
+.sub-radar-panel { margin-top: 10px; }
+.sub-radar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.sub-radar-title {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+#sub-radar-svg { width: 100%; display: block; }
+.subtheme-list { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.subtheme-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+.subtheme-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.subtheme-name { font-size: 11px; color: var(--text); }
+.subtheme-val { font-size: 11px; color: var(--muted); min-width: 24px; text-align: right; }
+.subtheme-track { position: relative; height: 4px; border-radius: 2px; background: #202030; }
+.subtheme-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 2px; }
+.radar-label-clickable { cursor: pointer; transition: opacity 0.15s; }
+.radar-label-clickable:hover { opacity: 0.8; }
+
+/* ── SCORE GRID ── */
+.score-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; margin-top: 1.5rem;
+}
+.score-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.score-card-label { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+.score-card-val { font-size: 22px; font-weight: 500; line-height: 1; }
+.score-card-sub { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+/* ── HISTORY TAB ── */
+.history-list { display: flex; flex-direction: column; gap: 12px; }
+.history-entry {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.history-entry:hover { border-color: var(--border2); }
+.hist-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.hist-date { font-size: 11px; color: var(--muted); }
+.hist-score { font-size: 16px; color: var(--accent); font-weight: 500; }
+.hist-bars { display: flex; gap: 3px; align-items: flex-end; height: 24px; }
+.hist-bar { width: 14px; border-radius: 2px 2px 0 0; min-height: 3px; }
+.hist-actions { display: flex; gap: 8px; margin-top: 10px; }
+.hist-btn {
+  font-size: 10px; padding: 4px 10px;
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  background: none; color: var(--muted); cursor: pointer;
+  font-family: 'DM Mono', monospace;
+  transition: all 0.15s;
+}
+.hist-btn:hover { color: var(--text); border-color: var(--accent); }
+.hist-btn.danger:hover { color: var(--coral); border-color: var(--coral); }
+.empty-state { text-align: center; padding: 3rem 1rem; color: var(--muted); font-size: 12px; }
+
+/* ── TASKS TAB ── */
+.planner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.tasks-layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+.task-form {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+.task-form-title {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.task-field { margin-bottom: 10px; }
+.task-field label {
+  display: block;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.task-input, .task-select {
+  width: 100%;
+  background: #12121b;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 9px 10px;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+}
+.task-list { display: flex; flex-direction: column; gap: 10px; }
+.task-item {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.task-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.task-title {
+  font-size: 12px;
+  font-weight: 500;
+}
+.task-title.done { color: var(--muted); text-decoration: line-through; }
+.task-meta {
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.task-actions { display: flex; gap: 8px; margin-top: 8px; }
+.task-pill {
+  display: inline-block;
+  border: 1px solid var(--border2);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-right: 6px;
+}
+.month-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  cursor: grab;
+  padding-bottom: 4px;
+}
+.month-table-wrap.dragging { cursor: grabbing; }
+.month-table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+}
+.month-table th,
+.month-table td {
+  border: 1px solid var(--border);
+  text-align: center;
+  font-size: 10px;
+  padding: 6px 4px;
+  white-space: nowrap;
+}
+.month-table th:not(:first-child),
+.month-table td:not(:first-child) {
+  min-width: 28px;
+}
+.month-table th:first-child,
+.month-table td:first-child {
+  text-align: left;
+  min-width: 260px;
+  padding-left: 10px;
+}
+.day-check {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--teal);
+  cursor: pointer;
+}
+.month-scroll-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 10px;
+}
+.task-insights {
+  margin-bottom: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.insight-card {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  background: #12121b;
+}
+.insight-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.insight-val { font-size: 14px; margin-top: 4px; }
+.insight-list { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.insight-pill {
+  border: 1px solid var(--border2);
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 9px;
+}
+.daily-date {
+  max-width: 220px;
+}
+
+/* ── ABOUT TAB ── */
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.about-card {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 14px 16px;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.15s;
+}
+.about-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.about-card-name { font-size: 11px; font-weight: 500; margin-bottom: 4px; }
+.about-card-desc { font-size: 10px; color: var(--muted); line-height: 1.6; }
+.about-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.about-detail { display: none; }
+.about-detail.active { display: block; }
+.detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  gap: 10px;
+}
+.detail-title { font-size: 13px; font-weight: 500; }
+.detail-subtitle { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.detail-sections { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.detail-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.detail-card-title {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.detail-list { display: flex; flex-direction: column; gap: 8px; }
+.detail-item-title { font-size: 11px; color: var(--text); }
+.detail-item-desc { font-size: 10px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+
+/* ── BUTTONS ── */
+.btn-primary {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 20px;
+  background: var(--accent); color: #0a0a0f;
+  border: none; border-radius: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  cursor: pointer; transition: opacity 0.2s;
+}
+.btn-primary:hover { opacity: 0.85; }
+.btn-ghost {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 20px;
+  background: none; color: var(--muted);
+  border: 1px solid var(--border2); border-radius: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-ghost:hover { color: var(--text); border-color: var(--accent); }
+.btn-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: 2rem; right: 2rem;
+  background: var(--surface2); border: 1px solid var(--accent);
+  border-radius: 8px; padding: 12px 18px;
+  font-size: 12px; color: var(--text);
+  transform: translateY(80px); opacity: 0;
+  transition: all 0.3s ease;
+  z-index: 999;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+
+/* ── SOLO LEVELING PLAYER OVERLAYS ── */
+.player-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 8, 14, 0.94);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0.45s;
+}
+.player-overlay.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.player-overlay-inner {
+  text-align: center;
+  padding: 2rem;
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  background: var(--surface);
+  max-width: 420px;
+  box-shadow: 0 0 60px rgba(155, 143, 245, 0.15);
+}
+.player-overlay-label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.player-overlay-rank {
+  font-family: 'DM Serif Display', serif;
+  font-size: clamp(56px, 14vw, 96px);
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 0 40px rgba(155, 143, 245, 0.6);
+  animation: rankPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+#penalty-overlay .player-overlay-rank {
+  color: var(--coral);
+  text-shadow: 0 0 40px rgba(240, 130, 106, 0.45);
+  animation: rankShake 0.65s ease;
+}
+.player-overlay-sub {
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+@keyframes rankPop {
+  0% { transform: scale(0.3); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes rankShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(10px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+.hunter-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.hunter-rank-badge {
+  font-family: 'DM Serif Display', serif;
+  font-size: 28px;
+  line-height: 1;
+  color: var(--gold);
+  min-width: 44px;
+  text-align: center;
+}
+.hunter-xp-block { flex: 1; min-width: 160px; }
+.hunter-xp-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+}
+.hunter-xp-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: #12121b;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.hunter-xp-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--teal));
+  transition: width 0.5s ease;
+}
+.hunter-streak {
+  font-size: 10px;
+  color: var(--muted);
+}
+.hunter-streak strong { color: var(--teal); }
+.header-hunter-mini {
+  text-align: right;
+  margin-top: 6px;
+  font-size: 9px;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.header-hunter-mini span { color: var(--gold); font-weight: 500; }
+
+/* ── TABS CONTENT ── */
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ── LOGIC TAB ── */
+.logic-wrap { display: flex; flex-direction: column; gap: 12px; }
+.logic-card {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.logic-title {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.logic-text { font-size: 11px; line-height: 1.7; color: var(--text); }
+.logic-list { display: flex; flex-direction: column; gap: 8px; }
+.logic-list .logic-text { color: var(--muted); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 800px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .tasks-layout { grid-template-columns: 1fr; }
+  header { flex-direction: column; align-items: flex-start; gap: 1rem; }
+  .about-grid { grid-template-columns: 1fr; }
+  .detail-sections { grid-template-columns: 1fr; }
+  .insights-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  .app { padding: 0 1rem 2rem; }
+  header { padding: 2rem 0 1rem; }
+  .logo-title { font-size: clamp(24px, 6vw, 32px); }
+  .header-score .big-num { font-size: 36px; }
+  .tabs { gap: 0; }
+  .tab { padding: 8px 12px; font-size: 10px; }
+  .panel { border-radius: 8px; }
+  .panel-head { padding: 12px 16px; }
+  .panel-body { padding: 16px; }
+  .main-grid { gap: 1.5rem; }
+  .score-grid { grid-template-columns: 1fr; gap: 8px; }
+  .score-card { padding: 10px 12px; }
+  .score-card-val { font-size: 18px; }
+  .slider-item { margin-bottom: 12px; }
+  .slider-meta { margin-bottom: 4px; }
+  .slider-name { font-size: 11px; }
+  .slider-desc { font-size: 9px; }
+  .slider-val { font-size: 12px; min-width: 30px; }
+  .slider-track { height: 3px; }
+  input[type=range] { height: 16px; }
+  .history-entry { padding: 12px 14px; }
+  .hist-top { margin-bottom: 8px; }
+  .hist-score { font-size: 14px; }
+  .hist-bars { height: 20px; }
+  .hist-bar { width: 12px; }
+  .task-form { padding: 12px; }
+  .task-form-title { margin-bottom: 8px; }
+  .task-field { margin-bottom: 8px; }
+  .task-input, .task-select { padding: 8px 9px; font-size: 11px; }
+  .task-list { gap: 8px; }
+  .task-item { padding: 10px 12px; }
+  .task-title { font-size: 11px; }
+  .task-meta { margin-top: 4px; font-size: 9px; }
+  .task-actions { margin-top: 6px; }
+  .task-pill { padding: 1px 6px; font-size: 8px; }
+  .month-table-wrap { max-height: 300px; }
+  .about-card { padding: 12px; }
+  .about-card-name { font-size: 12px; }
+  .about-card-desc { font-size: 11px; }
+  .logic-card { padding: 16px; }
+  .logic-title { font-size: 14px; }
+  .logic-text { font-size: 12px; }
+  #radar-svg { width: 100%; height: auto; max-width: 250px; margin: 0 auto; }
+  #sub-radar-svg { width: 100%; height: auto; max-width: 250px; margin: 0 auto; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">
+      <div class="logo-title">SCD <em>Intelligence</em> Profiler</div>
+      <div class="logo-sub">Personal cognitive assessment system</div>
+    </div>
+    <div class="header-score">
+      <div class="big-num" id="header-overall">—</div>
+      <div class="big-label">Overall Index</div>
+      <div class="header-hunter-mini" id="header-hunter-mini"></div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('assess')">Assessment</button>
+    <button class="tab" onclick="switchTab('history')">History</button>
+    <button class="tab" onclick="switchTab('tasks')">Tasks</button>
+    <button class="tab" onclick="switchTab('about')">Categories</button>
+    <button class="tab" onclick="switchTab('logic')">Logic</button>
+  </div>
+
+  <!-- ═══ ASSESS TAB ═══ -->
+  <div class="tab-content active" id="tab-assess">
+    <div class="main-grid">
+
+      <!-- Left: Sliders -->
+      <div>
+        <div class="panel" id="sliders-panel"></div>
+        <div class="btn-row">
+          <button class="btn-primary" onclick="saveEntry()">Save snapshot</button>
+          <button class="btn-ghost" onclick="resetScores()">Reset</button>
+        </div>
+      </div>
+
+      <!-- Right: Radar + scores -->
+      <div style="display:flex;flex-direction:column;gap:1.5rem;">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-head-title">Profile radar</span>
+            <span id="radar-date" style="font-size:10px;color:var(--muted);"></span>
+          </div>
+          <div class="panel-body" id="radar-wrap">
+            <svg id="radar-svg" viewBox="0 0 300 280"></svg>
+            <div class="sub-radar-panel">
+              <div class="sub-radar-head">
+                <span class="sub-radar-title" id="sub-radar-title">Subtheme hexagonal performance</span>
+                <span id="sub-radar-hint" style="font-size:10px;color:var(--muted);">Click any category label on the main radar</span>
+              </div>
+              <svg id="sub-radar-svg" viewBox="0 0 300 260"></svg>
+              <div class="subtheme-list" id="subtheme-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="score-grid" id="score-cards"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ HISTORY TAB ═══ -->
+  <div class="tab-content" id="tab-history">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-head-title">Saved snapshots</span>
+        <span id="hist-count" style="font-size:10px;color:var(--muted);"></span>
+      </div>
+      <div class="panel-body">
+        <div class="history-list" id="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TASKS TAB ═══ -->
+  <div class="tab-content" id="tab-tasks">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-head-title">Habit tasks</span>
+        <span id="tasks-count" style="font-size:10px;color:var(--muted);"></span>
+      </div>
+      <div class="panel-body">
+        <div class="hunter-hud" id="hunter-hud"></div>
+        <div class="planner-controls">
+          <input class="task-input daily-date" id="planner-month" type="month" onchange="onPlannerMonthChange()">
+          <input class="task-input daily-date" id="daily-date" type="date" onchange="renderDailyTasks()">
+        </div>
+        <div class="tasks-layout">
+          <div class="task-form">
+            <div class="task-form-title">New monthly habit</div>
+            <div class="task-field">
+              <label for="task-title">Task / Habit name</label>
+              <input class="task-input" id="task-title" type="text" placeholder="Напр. Daily memory drills">
+            </div>
+            <div class="task-field">
+              <label for="task-category">Category</label>
+              <select class="task-select" id="task-category" onchange="onTaskCategoryChange()"></select>
+            </div>
+            <div class="task-field">
+              <label for="task-subtheme">Subtheme</label>
+              <select class="task-select" id="task-subtheme"></select>
+            </div>
+            <button class="btn-primary" style="width:100%;" onclick="addHabitTask()">Add monthly habit</button>
+            <div style="height:12px;"></div>
+            <div class="task-form-title">One-day plan</div>
+            <div class="task-field">
+              <label for="one-day-title">Task title</label>
+              <input class="task-input" id="one-day-title" type="text" placeholder="Неожиданная задача на дату">
+            </div>
+            <div class="task-field">
+              <label for="one-day-date">Date</label>
+              <input class="task-input" id="one-day-date" type="date">
+            </div>
+            <div class="task-field">
+              <label for="one-day-category">Category</label>
+              <select class="task-select" id="one-day-category" onchange="onOneDayCategoryChange()"></select>
+            </div>
+            <div class="task-field">
+              <label for="one-day-subtheme">Subtheme</label>
+              <select class="task-select" id="one-day-subtheme"></select>
+            </div>
+            <button class="btn-ghost" style="width:100%;" onclick="addOneDayTask()">Add one-day plan</button>
+          </div>
+          <div>
+            <div class="task-form-title" style="margin-bottom:8px;">Monthly habit tracker</div>
+            <div class="task-insights" id="task-insights"></div>
+            <div class="month-scroll-row">
+              <button class="hist-btn" onclick="scrollMonthTable(-260)">◀ Left</button>
+              <button class="hist-btn" onclick="scrollMonthTable(260)">Right ▶</button>
+            </div>
+            <div class="month-table-wrap" id="month-table-wrap"></div>
+            <div class="daily-head">
+              <div class="task-form-title" style="margin:0;">Daily tasks</div>
+            </div>
+            <div class="task-list" id="daily-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ABOUT TAB ═══ -->
+  <div class="tab-content" id="tab-about">
+    <div class="panel">
+      <div class="panel-head"><span class="panel-head-title">All SCD categories</span></div>
+      <div class="panel-body">
+        <div class="about-grid" id="about-grid"></div>
+        <div class="about-detail" id="about-detail"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ LOGIC TAB ═══ -->
+  <div class="tab-content" id="tab-logic">
+    <div class="panel">
+      <div class="panel-head"><span class="panel-head-title">Progression system guide</span></div>
+      <div class="panel-body">
+        <div class="logic-wrap">
+          <div class="logic-card">
+            <div class="logic-title">1) Score architecture</div>
+            <div class="logic-list">
+              <div class="logic-text">Each category has a manual base score (from your sliders and subtheme sliders).</div>
+              <div class="logic-text">A dynamic task delta is then added on top of that base.</div>
+              <div class="logic-text">Final displayed score = manual base + dynamic delta, clamped to 0..100.</div>
+            </div>
+          </div>
+          <div class="logic-card">
+            <div class="logic-title">2) How task delta is calculated</div>
+            <div class="logic-list">
+              <div class="logic-text">The system reviews the last 30 days for each category.</div>
+              <div class="logic-text">For each day, it checks completion rate of planned tasks in that category.</div>
+              <div class="logic-text">Day impact is positive when your completion rate is high and negative when it is low.</div>
+              <div class="logic-text">Daily impact is capped to avoid unrealistic jumps.</div>
+              <div class="logic-text">Total 30-day delta is capped in the range -18 .. +18.</div>
+            </div>
+          </div>
+          <div class="logic-card">
+            <div class="logic-title">3) Streak and grace behavior</div>
+            <div class="logic-list">
+              <div class="logic-text">Consecutive full-completion days generate a small streak bonus.</div>
+              <div class="logic-text">First full-miss day has grace (lighter penalty) to avoid punishing random off-days too hard.</div>
+              <div class="logic-text">Repeated misses increase penalty progressively.</div>
+            </div>
+          </div>
+          <div class="logic-card">
+            <div class="logic-title">4) What counts as done</div>
+            <div class="logic-list">
+              <div class="logic-text">Monthly habits: each day checkbox counts for that exact date.</div>
+              <div class="logic-text">One-day plans: done state counts only on the assigned date.</div>
+              <div class="logic-text">Tasks affect only their selected category.</div>
+            </div>
+          </div>
+          <div class="logic-card">
+            <div class="logic-title">5) Insights panel meaning</div>
+            <div class="logic-list">
+              <div class="logic-text"><strong>Today delta</strong>: net daily effect from all category day impacts.</div>
+              <div class="logic-text"><strong>30-day trend</strong>: combined category deltas over recent month window.</div>
+              <div class="logic-text"><strong>Month completed</strong>: number of tasks/habits marked done in selected month.</div>
+              <div class="logic-text">Gain/Loss pills show which categories currently benefit or decline the most.</div>
+            </div>
+          </div>
+          <div class="logic-card">
+            <div class="logic-title">6) Practical strategy</div>
+            <div class="logic-list">
+              <div class="logic-text">Pick 3-5 core habits per month per priority category instead of too many small tasks.</div>
+              <div class="logic-text">Protect streaks with minimum viable completion on bad days.</div>
+              <div class="logic-text">Use one-day plans for real short-term priorities, not recurring habits.</div>
+              <div class="logic-text">Review trend weekly and rebalance categories with negative drift.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div id="level-up-overlay" class="player-overlay" aria-hidden="true">
+  <div class="player-overlay-inner">
+    <div class="player-overlay-label">Level up</div>
+    <div class="player-overlay-rank" id="level-up-rank">D</div>
+    <div class="player-overlay-sub">Rank promoted. Keep clearing your daily habits.</div>
+  </div>
+</div>
+<div id="penalty-overlay" class="player-overlay" aria-hidden="true">
+  <div class="player-overlay-inner">
+    <div class="player-overlay-label">Rank regression</div>
+    <div class="player-overlay-rank" id="penalty-rank">C</div>
+    <div class="player-overlay-sub">XP fell below your rank threshold. Rebuild your streak.</div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// DATA
+// ════════════════════════════════════════════
+const CATEGORIES = [
+  {
+    group: 'Core Indices',
+    items: [
+      { key:'fsiq', label:'FSIQ', desc:'Cognitive Intelligence', color:'var(--fsiq)',
+        about:'Full Scale IQ — VCI, VSI, PSI, WMI, PRI, FRI and other cognitive indices.' },
+      { key:'fseq', label:'FSEQ', desc:'Emotional Intelligence', color:'var(--fseq)',
+        about:'Emotional quotient — management, understanding, perception, facilitation.' },
+      { key:'fssq', label:'FSSQ', desc:'Social Intelligence', color:'var(--fssq)',
+        about:'Social skills, empathy, leadership, influence, charisma, social cognition.' },
+      { key:'fsaq', label:'FSAQ', desc:'Mental Fortitude', color:'var(--fsaq)',
+        about:'Composure, determination, perseverance, stress tolerance, cognitive discipline.' },
+    ]
+  },
+  {
+    group: 'Applied Skills',
+    items: [
+      { key:'str', label:'Strategy', desc:'Strategy & Planning', color:'var(--str)',
+        about:'Strategy building, logistics, foresight, adaptability, execution, resilience.' },
+      { key:'psy', label:'Psychology', desc:'Psychological acuity', color:'var(--psy)',
+        about:'Psychological insight, analysis, profiling, hot/cold reading, warfare.' },
+      { key:'dec', label:'Deception', desc:'Deception & Persuasion', color:'var(--dec)',
+        about:'Misdirection, fabrication, bluffing, negotiation, concealment, sophistry.' },
+      { key:'man', label:'Manipulation', desc:'Influence & Control', color:'var(--man)',
+        about:'Direct/indirect, logical, emotional, verbal, event manipulation and more.' },
+    ]
+  },
+  {
+    group: 'Cognitive Modes',
+    items: [
+      { key:'think', label:'Thinking', desc:'Thinking styles', color:'var(--fsiq)',
+        about:'Abstract, lateral, critical, divergent, analytical, intuitive, strategic thinking.' },
+      { key:'reason', label:'Reasoning', desc:'Reasoning ability', color:'var(--fseq)',
+        about:'Deductive, inductive, abductive, causal, probabilistic, abstract reasoning.' },
+      { key:'misc', label:'Misc', desc:'Knowledge & Perception', color:'var(--fssq)',
+        about:'Pattern recognition, adaptability, memory, creativity, learning ability.' },
+      { key:'fore', label:'Foresight', desc:'Prediction & Traps', color:'var(--fsaq)',
+        about:'Prediction, anticipation, setting traps, trap evasion.' },
+    ]
+  }
+];
+
+// Flatten for easy access
+const ALL_ITEMS = CATEGORIES.flatMap(g => g.items);
+let selectedAboutCategoryKey = null;
+
+const CATEGORY_KNOWLEDGE = {
+  fsiq: {
+    title: 'FSIQ knowledge map',
+    sections: [
+      {
+        title: 'Core indices',
+        items: [
+          { name: 'VCI (Verbal Comprehension Index)', desc: 'Ability to communicate through words and use language effectively.' },
+          { name: 'VSI (Visual Spatial Index)', desc: 'Ability to evaluate concepts and manipulate visual/spatial relations.' },
+          { name: 'PSI (Processing Speed Index)', desc: 'Speed and accuracy of visual identification and mental processing.' },
+          { name: 'WMI (Working Memory Index)', desc: 'Ability to hold, process and manipulate information while solving tasks.' },
+          { name: 'PRI (Perceptual Reasoning Index)', desc: 'Ability to organize visual information and solve perceptual tasks.' },
+          { name: 'FRI (Fluid Reasoning Index)', desc: 'Ability to detect conceptual relationships and solve novel problems.' }
+        ]
+      },
+      {
+        title: 'Extended indices',
+        items: [
+          { name: 'CPI (Cognitive Proficiency Index)', desc: 'Combined proficiency across WMI, PSI, PRI functions.' },
+          { name: 'RCI (Reading Comprehension Index)', desc: 'Ability to interpret written text and answer questions.' },
+          { name: 'TRI (Total Reading Index)', desc: 'Ability to identify and comprehend written or visual information.' },
+          { name: 'NVI (Non Verbal Index)', desc: 'Non-verbal reasoning and spatial comprehension.' },
+          { name: 'QRI (Quantitative Reasoning Index)', desc: 'Numerical and quantitative problem solving.' },
+          { name: 'GAI / AWMI', desc: 'General ability profile and arithmetic working memory integration.' }
+        ]
+      }
+    ]
+  },
+  fseq: {
+    title: 'FSEQ knowledge map',
+    sections: [
+      {
+        title: 'Emotional processing',
+        items: [
+          { name: 'EQM / EM (Emotional Management)', desc: 'Maintain emotional state in demanding situations.' },
+          { name: 'EQE / EE (Emotional Engagement)', desc: 'Engage emotions to support cognitive goals.' },
+          { name: 'EQU / EU (Emotional Understanding)', desc: 'Read complex emotions and infer likely behavior.' },
+          { name: 'EQP / EP (Emotional Perception)', desc: 'Perceive emotions from expression, voice and context.' }
+        ]
+      },
+      {
+        title: 'Applied emotional control',
+        items: [
+          { name: 'EQF / EF (Emotional Facilitation)', desc: 'Use emotional impact intentionally and regulate others state.' },
+          { name: 'EQR / ER (Emotional Realization)', desc: 'Detect emotional/cognitive setbacks in self and others.' },
+          { name: 'EQA / EA (Emotional Awareness)', desc: 'Awareness of present emotional landscape.' }
+        ]
+      }
+    ]
+  },
+  fssq: {
+    title: 'FSSQ knowledge map',
+    sections: [
+      {
+        title: 'Social foundations',
+        items: [
+          { name: 'Social Skills / Awareness', desc: 'Communication quality, empathy and situational social awareness.' },
+          { name: 'Empathy / Social Intuition', desc: 'Sensing emotions and non-verbal cues in social context.' },
+          { name: 'Social Cognition', desc: 'Interpretation of self, others and social systems.' },
+          { name: 'Leadership / Influence', desc: 'Guide groups and move decisions through social leverage.' },
+          { name: 'Relationship Management', desc: 'Maintain social bonds over time.' }
+        ]
+      },
+      {
+        title: 'Advanced social execution',
+        items: [
+          { name: 'Social Integration', desc: 'Build new friendships in new environments quickly.' },
+          { name: 'Influence Building / Social Engineering', desc: 'Increase influence and shape social dynamics.' },
+          { name: 'Self Management / Self Regulation', desc: 'Control behavior and emotional expression in public settings.' },
+          { name: 'Self Regard / Charisma / Aura', desc: 'Personal presence, confidence and social pull.' },
+          { name: 'Cunning', desc: 'Goal-directed social maneuvering through evasion or deceit.' }
+        ]
+      }
+    ]
+  },
+  fsaq: {
+    title: 'FSAQ knowledge map',
+    sections: [
+      {
+        title: 'Mental durability',
+        items: [
+          { name: 'Composure', desc: 'Maintain focus under stress.' },
+          { name: 'Determination', desc: 'Pursue goals despite setbacks.' },
+          { name: 'Perseverance', desc: 'Sustain effort through delays and difficulties.' },
+          { name: 'Stress Tolerance', desc: 'Regulate and withstand stress.' }
+        ]
+      },
+      {
+        title: 'Self-regulation system',
+        items: [
+          { name: 'Impulse Control / Management', desc: 'Control temptations and emotional impulses.' },
+          { name: 'Cognitive Discipline', desc: 'Regulate attention, thought and emotional focus for tasks.' },
+          { name: 'Mental Fortitude', desc: 'Endure hardship and recover from setbacks.' }
+        ]
+      }
+    ]
+  },
+  str: {
+    title: 'Strategy knowledge map',
+    sections: [
+      {
+        title: 'Design and architecture',
+        items: [
+          { name: 'Strategy Building / Logistics / Orchestration', desc: 'Create coherent schemes, align resources, and shape the field.' },
+          { name: 'Short-term vs Long-term Strategy', desc: 'Duration horizon and timeline suitability.' },
+          { name: 'Strategy Complexity / Tactical Complexity', desc: 'Layering and overlap of tactics to resist counterplay.' },
+          { name: 'Strategy Vision / Alignment', desc: 'Long-term objectives and internal coherence of components.' }
+        ]
+      },
+      {
+        title: 'Execution quality',
+        items: [
+          { name: 'Efficiency vs Effectiveness', desc: 'Process quality with minimal waste vs right outcome achieved.' },
+          { name: 'Execution', desc: 'How well thought translates into operational action.' },
+          { name: 'Resilience / Shielding', desc: 'Withstand resistance and actively cover vulnerabilities.' },
+          { name: 'Control / Adaptability / Foresight', desc: 'Retain control, adapt under pressure, foresee opposition.' }
+        ]
+      }
+    ]
+  },
+  psy: {
+    title: 'Psychology knowledge map',
+    sections: [
+      {
+        title: 'Reading people',
+        items: [
+          { name: 'Psychological Insight', desc: 'Understand motivations, thoughts, and tendencies.' },
+          { name: 'Psychological Analysis', desc: 'Interpret behavior patterns in individuals and groups.' },
+          { name: 'Psychological Profiling', desc: 'Build comprehensive behavioral models of targets.' },
+          { name: 'Hot Reading', desc: 'Use prior info/research to infer likely behavior.' },
+          { name: 'Cold Reading', desc: 'Infer traits from observation without direct verbal data.' }
+        ]
+      },
+      {
+        title: 'Applied influence context',
+        items: [
+          { name: 'Psychological Warfare', desc: 'Shape beliefs, emotions, and behavior through pressure narratives.' }
+        ]
+      }
+    ]
+  },
+  dec: {
+    title: 'Deception knowledge map',
+    sections: [
+      {
+        title: 'Core deception techniques',
+        items: [
+          { name: 'Misdirection / Fabrication / Concealment', desc: 'Generate false narratives and hide critical facts.' },
+          { name: 'Verbal / Non-verbal / Mass Deception', desc: 'Deceive through speech, body language, or large-scale campaigns.' },
+          { name: 'Acting / Bluffing / Disguise / Sophistry', desc: 'Persona control and persuasive false argumentation.' },
+          { name: 'Strategic Deception / Information Control', desc: 'Embed deception into broader strategy and information flow.' }
+        ]
+      },
+      {
+        title: 'Pressure and coercion layer',
+        items: [
+          { name: 'Gaslighting / Guilt Tripping / Scapegoating', desc: 'Shift perception and responsibility onto targets.' },
+          { name: 'Threats / Fear Inducement / Extortion', desc: 'Compliance through intimidation and consequences.' },
+          { name: 'Love Bombing / Seduction / Triangulation', desc: 'Attachment and rivalry manipulation patterns.' },
+          { name: 'Moving Goalposts / Unpredictability / Smearing', desc: 'Destabilize expectations and social standing.' }
+        ]
+      }
+    ]
+  },
+  man: {
+    title: 'Manipulation knowledge map',
+    sections: [
+      {
+        title: 'Manipulation scope',
+        items: [
+          { name: 'Direct / Indirect Manipulation', desc: 'Overt control vs mediated or rumor-driven influence.' },
+          { name: 'Individual / Mass / Social Manipulation', desc: 'Target one person, crowds, or social systems.' },
+          { name: 'Event Manipulation', desc: 'Use past/present/future events as leverage.' }
+        ]
+      },
+      {
+        title: 'Manipulation channels',
+        items: [
+          { name: 'Emotional / Logical / Verbal Manipulation', desc: 'Control via feelings, arguments, or language tactics.' },
+          { name: 'Psychological Manipulation', desc: 'Change behavior through cognitive pressure and intimidation.' },
+          { name: 'High-risk endpoint', desc: 'Document includes extreme harmful vectors; use for defensive awareness only.' }
+        ]
+      }
+    ]
+  },
+  think: {
+    title: 'Thinking knowledge map',
+    sections: [
+      {
+        title: 'Cognitive styles',
+        items: [
+          { name: 'Linear / Non-linear / Systematic', desc: 'Stepwise logic vs associative pathways vs structured decomposition.' },
+          { name: 'Concrete / Abstract / Conceptual', desc: 'Facts and senses vs principles and theoretical modeling.' },
+          { name: 'Divergent / Convergent / Lateral', desc: 'Generate many ideas, narrow outcomes, and solve indirectly.' },
+          { name: 'Critical / Analytical / Reflective', desc: 'Evaluate claims, inspect patterns, and self-review thinking.' }
+        ]
+      },
+      {
+        title: 'Performance modes',
+        items: [
+          { name: 'Focused / Diffuse / Fast', desc: 'Deep concentration, relaxed exploration, and rapid response modes.' },
+          { name: 'Creative / Synthetic / Analogical', desc: 'Construct novel ideas through recombination and transfer.' },
+          { name: 'Strategic / Pragmatic / Application', desc: 'Think for long-term success and practical deployment.' },
+          { name: 'Metacognition / Distillation / Decompositional', desc: 'Monitor thinking and extract essentials from complexity.' }
+        ]
+      }
+    ]
+  },
+  reason: {
+    title: 'Reasoning knowledge map',
+    sections: [
+      {
+        title: 'Inference families',
+        items: [
+          { name: 'Deductive / Inductive / Abductive', desc: 'From general to specific, specific to general, or best explanation.' },
+          { name: 'Logical / Illogical / Probabilistic', desc: 'Rule-based, flawed, or uncertainty-weighted conclusions.' },
+          { name: 'Analogical / Causal / Cause-effect', desc: 'Reason through similarity and causal chains.' }
+        ]
+      },
+      {
+        title: 'Reasoning modalities',
+        items: [
+          { name: 'Verbal / Numerical / Conceptual', desc: 'Reason with language, quantitative structures, and concepts.' },
+          { name: 'Perceptual / Visual / Non-verbal', desc: 'Reason with diagrams, objects and visual patterns.' },
+          { name: 'Systematic / Cognitive / Abstract', desc: 'Build structured, efficient and high-level logical models.' },
+          { name: 'Decompositional Reasoning', desc: 'Break down complex problems into tractable sub-problems.' }
+        ]
+      }
+    ]
+  },
+  misc: {
+    title: 'Misc knowledge map',
+    sections: [
+      {
+        title: 'Foundational capabilities',
+        items: [
+          { name: 'Perception / Observation', desc: 'Capture information through senses and focused noticing.' },
+          { name: 'Knowledge / Experience / Academics', desc: 'Retain and apply learned information from life and study.' },
+          { name: 'Memory / Learning Ability / Adaptability', desc: 'Store, update and flexibly apply knowledge.' },
+          { name: 'Analysis / Information Gathering', desc: 'Inspect data and collect insights from multiple sources.' }
+        ]
+      },
+      {
+        title: 'Applied cognition',
+        items: [
+          { name: 'Problem Solving / Decision Making', desc: 'Resolve issues and select effective actions.' },
+          { name: 'Pattern Recognition / Connecting the Dots', desc: 'Detect structures and relate prior knowledge.' },
+          { name: 'Deduction / Induction / Abduction / Intuition', desc: 'Mixed inference tools for uncertain contexts.' },
+          { name: 'Creativity / Improvisation / Multi-tasking', desc: 'Generate novel responses under changing constraints.' }
+        ]
+      }
+    ]
+  },
+  fore: {
+    title: 'Foresight and traps map',
+    sections: [
+      {
+        title: 'Foresight',
+        items: [
+          { name: 'Prediction', desc: 'Project one likely future outcome.' },
+          { name: 'Anticipation', desc: 'Model multiple outcomes and prepare coverage.' }
+        ]
+      },
+      {
+        title: 'Traps',
+        items: [
+          { name: 'Setting Traps', desc: 'Construct constrained scenarios to force outcomes.' },
+          { name: 'Trap Evasion', desc: 'Detect and avoid hostile constraints.' }
+        ]
+      }
+    ]
+  }
+};
+
+const CATEGORY_TRAINING = {
+  fsiq: [
+    'Use spaced repetition (Anki-style) 20-30 min/day for vocabulary, concepts and facts retention.',
+    'Run mixed problem sets (math + logic + verbal) to force cognitive switching and transfer.',
+    'Do deliberate working-memory drills (n-back, mental arithmetic, chunking) 3-4x/week.',
+    'Practice retrieval before review: answer first, then check notes to strengthen recall pathways.',
+    'Add cardio + strength 3x/week: evidence shows multi-modal training supports executive performance.'
+  ],
+  fseq: [
+    'Use emotion labeling: pause and name the emotion with intensity (e.g., "frustration 6/10").',
+    'Run weekly perspective-taking journaling: your view, other person view, neutral observer view.',
+    'Practice active listening loops: reflect, validate, clarify before responding.',
+    'Use reappraisal ("What else can this mean?") to reduce impulsive emotional reactions.',
+    'Build feedback cycles: ask trusted people for examples of your emotional blind spots.'
+  ],
+  fssq: [
+    'Train social scripts with role-play: greeting, small talk, disagreement, and boundary setting.',
+    'Use the 6-step social skills loop: rationale, steps, demo, role-play, feedback, real-life practice.',
+    'Practice one micro-goal per conversation (e.g., ask 2 follow-up questions).',
+    'Review interactions weekly: what signal you missed, what worked, what to repeat.',
+    'Increase exposure progressively (low-stakes to high-stakes social settings).'
+  ],
+  fsaq: [
+    'Use stress inoculation: controlled discomfort blocks (cold shower, hard intervals, timed tasks).',
+    'Apply implementation intentions: "If X stressor happens, I do Y response."',
+    'Train recovery speed: box breathing (4-4-4-4) or physiological sigh for rapid downshift.',
+    'Use cognitive reframing: convert threat appraisals into challenge appraisals.',
+    'Protect fundamentals: sleep consistency, exercise, and nutrition are force multipliers for resilience.'
+  ],
+  str: [
+    'Use scenario planning monthly: base case, upside, downside, and trigger signals for each.',
+    'Create decision trees for high-stakes choices with probabilities and expected value.',
+    'Run premortem sessions: "How could this fail?" before execution starts.',
+    'Use after-action reviews: objective, result, variance, and next iteration in one page.',
+    'Track strategy quality separately: effectiveness (right outcomes) vs efficiency (right process).'
+  ],
+  psy: [
+    'Build behavior logs: observe patterns (context, trigger, action, outcome) before interpretation.',
+    'Practice hypothesis discipline: hold 2-3 competing explanations for each behavior.',
+    'Use calibration checks: compare your predictions about people with actual outcomes weekly.',
+    'Study nonverbal clusters, not single cues (posture + timing + tone + context).',
+    'Use empathy-first interviewing: open questions, reflective summaries, minimal interruption.'
+  ],
+  dec: [
+    'Train deception literacy defensively: learn common misinformation and persuasion patterns.',
+    'Use claim verification habits: source check, evidence check, and contradiction check.',
+    'Practice neutral questioning under uncertainty to avoid being misled by confident claims.',
+    'Run weekly bias audits (confirmation bias, overconfidence, halo effect).',
+    'Use ethical communication rules: no fabrication, no coercion, no hidden manipulation.'
+  ],
+  man: [
+    'Develop influence ethically: focus on consent, transparency, and mutual benefit.',
+    'Improve negotiation fundamentals (BATNA, interests vs positions, objective criteria).',
+    'Practice boundary language: clear ask, clear no, and clear consequence.',
+    'Train persuasion quality via argument structure (claim, evidence, warrant, counterargument).',
+    'Study manipulation defenses: guilt pressure, urgency pressure, social proof pressure.'
+  ],
+  think: [
+    'Alternate thinking modes by block: 20 min divergent generation + 20 min convergent selection.',
+    'Use first-principles decomposition: break complex ideas into irreducible components.',
+    'Practice analogical transfer: solve a problem by mapping from another domain.',
+    'Run weekly "assumption reversal" drills to force non-linear and lateral thinking.',
+    'Use metacognitive checklists before decisions: goal, evidence, alternatives, disconfirming data.'
+  ],
+  reason: [
+    'Practice structured reasoning sets: deductive, inductive, and abductive in parallel.',
+    'Use probability estimates (not yes/no) and track calibration over time.',
+    'Break arguments into premises and conclusion; test validity and soundness separately.',
+    'Use causal diagrams to separate correlation from causation.',
+    'Run error analysis after wrong conclusions: data issue, model issue, or bias issue.'
+  ],
+  misc: [
+    'Use interleaved learning: rotate domains to improve adaptation and retrieval strength.',
+    'Build a personal knowledge system (capture -> summarize -> connect -> apply).',
+    'Train observation deliberately: 5-minute scene scan, then recall details from memory.',
+    'Use weekly synthesis notes: connect ideas from different fields into one decision model.',
+    'Do rapid problem-solving sprints with strict time limits to improve improvisation.'
+  ],
+  fore: [
+    'Forecast in probabilities and score yourself with Brier score for every prediction.',
+    'Start with base rates (outside view) before adding case-specific details (inside view).',
+    'Decompose big forecasts into smaller sub-questions with independent probabilities.',
+    'Update beliefs gradually as evidence arrives; avoid all-or-nothing belief flips.',
+    'Run premortem + backcasting: imagine failure, then map what signals predicted it.'
+  ]
+};
+
+// ════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════
+let scores = {};
+let manualScores = {};
+ALL_ITEMS.forEach(item => { scores[item.key] = 50; });
+ALL_ITEMS.forEach(item => { manualScores[item.key] = 50; });
+let selectedCategoryKey = ALL_ITEMS[0].key;
+let subScores = {};
+
+function buildSubScoresFromStorage() {
+  const next = {};
+  ALL_ITEMS.forEach(item => {
+    const names = getSubthemesForCategory(item.key);
+    next[item.key] = {};
+    names.forEach(name => { next[item.key][name] = scores[item.key]; });
+  });
+  const saved = localStorage.getItem('scd_subscores');
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      ALL_ITEMS.forEach(item => {
+        const names = getSubthemesForCategory(item.key);
+        names.forEach(name => {
+          const val = parsed?.[item.key]?.[name];
+          if (typeof val === 'number') next[item.key][name] = Math.max(0, Math.min(100, Math.round(val)));
+        });
+      });
+    } catch(e) {}
+  }
+  subScores = next;
+}
+
+function saveSubScores() {
+  localStorage.setItem('scd_subscores', JSON.stringify(subScores));
+}
+
+function loadScores() {
+  const savedManual = localStorage.getItem('scd_manual_scores');
+  const fallbackCurrent = localStorage.getItem('scd_current');
+  const raw = savedManual || fallbackCurrent;
+  if (raw) {
+    try {
+      manualScores = { ...manualScores, ...JSON.parse(raw) };
+    } catch(e) {}
+  }
+  scores = { ...manualScores };
+}
+
+function saveCurrentScores() {
+  localStorage.setItem('scd_manual_scores', JSON.stringify(manualScores));
+  localStorage.setItem('scd_current', JSON.stringify(scores));
+}
+
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem('scd_history') || '[]'); } catch(e) { return []; }
+}
+
+function saveHistory(hist) {
+  localStorage.setItem('scd_history', JSON.stringify(hist));
+}
+
+function loadTasks() {
+  try { return JSON.parse(localStorage.getItem('scd_tasks') || '[]'); } catch(e) { return []; }
+}
+
+function saveTasks(tasks) {
+  localStorage.setItem('scd_tasks', JSON.stringify(tasks));
+}
+
+function clamp(n, min, max) {
+  return Math.max(min, Math.min(max, n));
+}
+
+function dateRangeDays(endDate, days) {
+  const out = [];
+  const end = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(end);
+    d.setDate(end.getDate() - i);
+    out.push(isoDate(d));
+  }
+  return out;
+}
+
+function isTaskPlannedOnDate(task, dateStr) {
+  if (task.type === 'habit') {
+    return task.activeMonth === dateStr.slice(0, 7);
+  }
+  if (task.type === 'one-day') {
+    return task.oneDayDate === dateStr;
+  }
+  return false;
+}
+
+function isTaskDoneOnDate(task, dateStr) {
+  if (task.type === 'habit') {
+    return !!(task.doneDates && task.doneDates[dateStr]);
+  }
+  if (task.type === 'one-day') {
+    return task.oneDayDate === dateStr && !!task.done;
+  }
+  return false;
+}
+
+function calculateCategoryTaskDelta(key, tasks, today = new Date()) {
+  const dates = dateRangeDays(today, 30);
+  let scoreMomentum = 0;
+  let doneStreak = 0;
+  let missStreak = 0;
+  dates.forEach(dateStr => {
+    const dayTasks = tasks.filter(t => t.category === key && isTaskPlannedOnDate(t, dateStr));
+    if (!dayTasks.length) return;
+    const done = dayTasks.filter(t => isTaskDoneOnDate(t, dateStr)).length;
+    const rate = done / dayTasks.length;
+    let dayDelta = (rate - 0.6) * 1.8;
+    if (rate === 1) {
+      doneStreak += 1;
+      missStreak = 0;
+      dayDelta += Math.min(0.5, doneStreak * 0.06);
+    } else if (rate === 0) {
+      missStreak += 1;
+      doneStreak = 0;
+      if (missStreak === 1) dayDelta += 0.25; // Grace for random off-day
+      if (missStreak > 1) dayDelta -= Math.min(0.8, (missStreak - 1) * 0.12);
+    } else {
+      doneStreak = 0;
+      missStreak = 0;
+    }
+    scoreMomentum += clamp(dayDelta, -1.5, 1.5);
+  });
+  return clamp(Math.round(scoreMomentum * 0.45), -18, 18);
+}
+
+function getCategoryDayDelta(key, tasks, dateStr) {
+  const dayTasks = tasks.filter(t => t.category === key && isTaskPlannedOnDate(t, dateStr));
+  if (!dayTasks.length) return 0;
+  const done = dayTasks.filter(t => isTaskDoneOnDate(t, dateStr)).length;
+  const rate = done / dayTasks.length;
+  return clamp((rate - 0.6) * 1.8, -1.5, 1.5);
+}
+
+function getInsightsData(tasks, monthStr) {
+  const todayStr = isoDate(new Date());
+  const byCategory = ALL_ITEMS.map(item => {
+    const delta30 = calculateCategoryTaskDelta(item.key, tasks, new Date());
+    const todayDelta = getCategoryDayDelta(item.key, tasks, todayStr);
+    return { key: item.key, label: item.label, delta30, todayDelta };
+  });
+  const todayTotal = byCategory.reduce((acc, x) => acc + x.todayDelta, 0);
+  const trendTotal = byCategory.reduce((acc, x) => acc + x.delta30, 0);
+  const monthDone = tasks.filter(t => {
+    if (t.type === 'habit' && t.activeMonth === monthStr) {
+      return Object.keys(t.doneDates || {}).filter(d => d.startsWith(monthStr) && t.doneDates[d]).length > 0;
+    }
+    return t.type === 'one-day' && t.activeMonth === monthStr && t.done;
+  }).length;
+  const topGain = [...byCategory].sort((a, b) => b.delta30 - a.delta30).slice(0, 3);
+  const topDrop = [...byCategory].sort((a, b) => a.delta30 - b.delta30).slice(0, 3);
+  return { todayTotal, trendTotal, monthDone, topGain, topDrop };
+}
+
+function renderTaskInsights(tasks, monthStr) {
+  const el = document.getElementById('task-insights');
+  if (!el) return;
+  const data = getInsightsData(tasks, monthStr);
+  const todayColor = data.todayTotal >= 0 ? 'var(--teal)' : 'var(--coral)';
+  const trendColor = data.trendTotal >= 0 ? 'var(--teal)' : 'var(--coral)';
+  const gainPills = data.topGain.map(x => `<span class="insight-pill">${x.label} ${x.delta30 >= 0 ? '+' : ''}${x.delta30}</span>`).join('');
+  const dropPills = data.topDrop.map(x => `<span class="insight-pill">${x.label} ${x.delta30 >= 0 ? '+' : ''}${x.delta30}</span>`).join('');
+  el.innerHTML = `
+    <div class="insights-grid">
+      <div class="insight-card">
+        <div class="insight-label">Today delta</div>
+        <div class="insight-val" style="color:${todayColor};">${data.todayTotal >= 0 ? '+' : ''}${data.todayTotal.toFixed(2)}</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-label">30-day trend</div>
+        <div class="insight-val" style="color:${trendColor};">${data.trendTotal >= 0 ? '+' : ''}${data.trendTotal}</div>
+      </div>
+      <div class="insight-card">
+        <div class="insight-label">Month completed</div>
+        <div class="insight-val">${data.monthDone}</div>
+      </div>
+    </div>
+    <div class="insight-list">${gainPills}</div>
+    <div class="insight-list">${dropPills}</div>
+  `;
+}
+
+function applyTaskDrivenScores() {
+  const tasks = loadTasksSafe();
+  ALL_ITEMS.forEach(item => {
+    const delta = calculateCategoryTaskDelta(item.key, tasks, new Date());
+    scores[item.key] = clamp(Math.round((manualScores[item.key] || 50) + delta), 0, 100);
+  });
+}
+
+function getItemByKey(key) {
+  return ALL_ITEMS.find(item => item.key === key);
+}
+
+function getSubthemesForCategory(key) {
+  const item = getItemByKey(key);
+  if (!item) return ['General practice'];
+  return item.about
+    .replace(/\./g, '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+function isoDate(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function isoMonth(date) {
+  return date.toISOString().slice(0, 7);
+}
+
+function getPlannerMonth() {
+  const monthEl = document.getElementById('planner-month');
+  return monthEl && monthEl.value ? monthEl.value : isoMonth(new Date());
+}
+
+function getDaysInMonth(monthStr) {
+  const [year, month] = monthStr.split('-').map(Number);
+  return new Date(year, month, 0).getDate();
+}
+
+function migrateTasks(tasks) {
+  return tasks.map(task => {
+    if (task.type) return task;
+    return {
+      ...task,
+      type: 'habit',
+      activeMonth: isoMonth(new Date()),
+      doneDates: {},
+      oneDayDate: ''
+    };
+  });
+}
+
+function loadTasksSafe() {
+  const migrated = migrateTasks(loadTasks());
+  saveTasks(migrated);
+  return migrated;
+}
+
+// ════════════════════════════════════════════
+// SOLO LEVELING — HABIT PLAYER (localStorage: habitPlayerState)
+// ════════════════════════════════════════════
+const HABIT_PLAYER_KEY = 'habitPlayerState';
+const RANKS = [
+  { id: 'E', minXp: 0, successXp: 5, missXp: -8 },
+  { id: 'D', minXp: 300, successXp: 8, missXp: -12 },
+  { id: 'C', minXp: 800, successXp: 12, missXp: -18 },
+  { id: 'B', minXp: 1800, successXp: 18, missXp: -25 },
+  { id: 'A', minXp: 3500, successXp: 25, missXp: -35 },
+  { id: 'S', minXp: 6000, successXp: 40, missXp: -50 }
+];
+
+function localIsoDate(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function parseLocalIso(isoStr) {
+  const [y, mo, da] = isoStr.split('-').map(Number);
+  return new Date(y, mo - 1, da);
+}
+
+function addLocalIsoDays(isoStr, deltaDays) {
+  const d = parseLocalIso(isoStr);
+  d.setDate(d.getDate() + deltaDays);
+  return localIsoDate(d);
+}
+
+function compareLocalIso(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+function defaultHabitPlayerState() {
+  return {
+    xp: 0,
+    rank: 'E',
+    streak: 0,
+    penaltyStreak: 0,
+    lastActiveDate: null
+  };
+}
+
+function loadHabitPlayerState() {
+  try {
+    const raw = localStorage.getItem(HABIT_PLAYER_KEY);
+    if (!raw) return defaultHabitPlayerState();
+    const s = JSON.parse(raw);
+    return {
+      xp: typeof s.xp === 'number' ? clamp(s.xp, 0, 999999) : 0,
+      rank: RANKS.some(r => r.id === s.rank) ? s.rank : 'E',
+      streak: typeof s.streak === 'number' ? Math.max(0, s.streak) : 0,
+      penaltyStreak: typeof s.penaltyStreak === 'number' ? Math.max(0, s.penaltyStreak) : 0,
+      lastActiveDate: typeof s.lastActiveDate === 'string' ? s.lastActiveDate : null
+    };
+  } catch (e) {
+    return defaultHabitPlayerState();
+  }
+}
+
+function saveHabitPlayerState(state) {
+  state.rank = rankFromXp(state.xp);
+  localStorage.setItem(HABIT_PLAYER_KEY, JSON.stringify(state));
+}
+
+function rankFromXp(xp) {
+  let out = 'E';
+  for (let i = 0; i < RANKS.length; i++) {
+    if (xp >= RANKS[i].minXp) out = RANKS[i].id;
+  }
+  return out;
+}
+
+function rankOrder(id) {
+  const i = RANKS.findIndex(r => r.id === id);
+  return i < 0 ? 0 : i;
+}
+
+function getRankConfigForXp(xp) {
+  const id = rankFromXp(xp);
+  return RANKS.find(r => r.id === id) || RANKS[0];
+}
+
+function getHabitDayCompletion(dateStr, tasks) {
+  const habits = tasks.filter(t => t.type === 'habit' && isTaskPlannedOnDate(t, dateStr));
+  if (!habits.length) return { planned: 0, rate: null };
+  const done = habits.filter(t => isTaskDoneOnDate(t, dateStr)).length;
+  return { planned: habits.length, rate: done / habits.length };
+}
+
+function processHunterDay(dateStr, state, tasks) {
+  const { planned, rate } = getHabitDayCompletion(dateStr, tasks);
+  if (!planned || rate === null) return;
+  const cfg = getRankConfigForXp(state.xp);
+  if (rate >= 0.7) {
+    state.streak += 1;
+    state.penaltyStreak = 0;
+    const streakBonus = Math.floor(state.streak / 7) * 5;
+    state.xp += cfg.successXp + streakBonus;
+  } else {
+    state.penaltyStreak += 1;
+    const penalty = Math.abs(cfg.missXp) * state.penaltyStreak;
+    state.xp -= penalty;
+    state.streak = 0;
+  }
+  state.xp = Math.max(0, state.xp);
+}
+
+function xpBarPercent(xp, rankId) {
+  const idx = RANKS.findIndex(r => r.id === rankId);
+  const cur = RANKS[idx];
+  const next = RANKS[idx + 1];
+  if (!next) return 100;
+  const span = next.minXp - cur.minXp;
+  if (span <= 0) return 100;
+  return clamp(((xp - cur.minXp) / span) * 100, 0, 100);
+}
+
+function nextRankLabel(rankId) {
+  const idx = RANKS.findIndex(r => r.id === rankId);
+  const next = RANKS[idx + 1];
+  return next ? next.id : 'MAX';
+}
+
+function renderHunterHud() {
+  const wrap = document.getElementById('hunter-hud');
+  const mini = document.getElementById('header-hunter-mini');
+  const state = loadHabitPlayerState();
+  const rankId = rankFromXp(state.xp);
+  const next = RANKS.find(r => r.minXp > state.xp);
+  const pct = xpBarPercent(state.xp, rankId);
+  const html = `
+    <div class="hunter-rank-badge">${rankId}</div>
+    <div class="hunter-xp-block">
+      <div class="hunter-xp-meta">
+        <span>XP ${state.xp}</span>
+        <span>Next ${nextRankLabel(rankId)} ${next ? '@ ' + next.minXp : ''}</span>
+      </div>
+      <div class="hunter-xp-bar"><div class="hunter-xp-fill" style="width:${pct}%"></div></div>
+    </div>
+    <div class="hunter-streak">
+      Streak <strong>${state.streak}</strong> · Penalty chain <strong>${state.penaltyStreak}</strong><br>
+      <span style="color:var(--muted);">≥70% habits/day → XP + streak · Miss scales −XP</span>
+    </div>
+  `;
+  if (wrap) wrap.innerHTML = html;
+  if (mini) mini.innerHTML = `Hunter <span>${rankId}</span> · ${state.xp} XP`;
+}
+
+function showLevelUpOverlay(newRank) {
+  const root = document.getElementById('level-up-overlay');
+  const el = document.getElementById('level-up-rank');
+  if (!root || !el) return;
+  el.textContent = newRank;
+  root.classList.add('active');
+  root.setAttribute('aria-hidden', 'false');
+  if (root._hideT) clearTimeout(root._hideT);
+  root._hideT = setTimeout(() => {
+    root.classList.remove('active');
+    root.setAttribute('aria-hidden', 'true');
+    root._hideT = null;
+  }, 2600);
+}
+
+function showPenaltyOverlay(newRank) {
+  const root = document.getElementById('penalty-overlay');
+  const el = document.getElementById('penalty-rank');
+  if (!root || !el) return;
+  el.textContent = newRank;
+  root.classList.add('active');
+  root.setAttribute('aria-hidden', 'false');
+  if (root._hideT) clearTimeout(root._hideT);
+  root._hideT = setTimeout(() => {
+    root.classList.remove('active');
+    root.setAttribute('aria-hidden', 'true');
+    root._hideT = null;
+  }, 2600);
+}
+
+function scheduleHunterOverlay(type, rank, delayMs) {
+  setTimeout(() => {
+    if (type === 'up') showLevelUpOverlay(rank);
+    else showPenaltyOverlay(rank);
+  }, delayMs);
+}
+
+function checkDailyReset() {
+  const tasks = loadTasksSafe();
+  const today = localIsoDate();
+  let state = loadHabitPlayerState();
+  let overlayDelay = 0;
+
+  if (state.lastActiveDate === null) {
+    state = defaultHabitPlayerState();
+    state.lastActiveDate = addLocalIsoDays(today, -1);
+    saveHabitPlayerState(state);
+  }
+
+  if (compareLocalIso(state.lastActiveDate, today) >= 0) {
+    state.rank = rankFromXp(state.xp);
+    saveHabitPlayerState(state);
+    renderHunterHud();
+    return;
+  }
+
+  let day = addLocalIsoDays(state.lastActiveDate, 1);
+  while (compareLocalIso(day, today) <= 0) {
+    const rankBefore = rankFromXp(state.xp);
+    const ordBefore = rankOrder(rankBefore);
+    const completion = getHabitDayCompletion(day, tasks);
+    if (completion.planned && completion.rate !== null) {
+      processHunterDay(day, state, tasks);
+    }
+    const rankAfter = rankFromXp(state.xp);
+    const ordAfter = rankOrder(rankAfter);
+    if (ordAfter > ordBefore) {
+      scheduleHunterOverlay('up', rankAfter, overlayDelay);
+      overlayDelay += 2700;
+    } else if (ordAfter < ordBefore) {
+      scheduleHunterOverlay('down', rankAfter, overlayDelay);
+      overlayDelay += 2700;
+    }
+    day = addLocalIsoDays(day, 1);
+  }
+
+  state.lastActiveDate = today;
+  state.rank = rankFromXp(state.xp);
+  saveHabitPlayerState(state);
+  renderHunterHud();
+}
+
+// ════════════════════════════════════════════
+// BUILD SLIDERS PANEL
+// ════════════════════════════════════════════
+function buildSliders() {
+  const panel = document.getElementById('sliders-panel');
+  let html = '<div class="panel-head"><span class="panel-head-title">Adjust scores (0–100)</span></div><div class="panel-body">';
+
+  CATEGORIES.forEach(group => {
+    html += `<div class="cat-group"><div class="group-label">${group.group}</div>`;
+    group.items.forEach(item => {
+      const v = scores[item.key];
+      html += `
+        <div class="slider-item">
+          <div class="slider-meta">
+            <div>
+              <div class="slider-name">${item.label} <span style="color:var(--muted);font-size:10px;">${item.desc}</span></div>
+            </div>
+            <div class="slider-val" id="val-${item.key}" style="color:${item.color}">${v}</div>
+          </div>
+          <div class="slider-track">
+            <div class="slider-fill" id="fill-${item.key}" style="width:${v}%;background:${item.color}"></div>
+            <input type="range" min="0" max="100" step="1" value="${v}" oninput="onSlider('${item.key}',this.value)">
+          </div>
+        </div>`;
+    });
+    html += '</div>';
+  });
+
+  html += '</div>';
+  panel.innerHTML = html;
+}
+
+function onSlider(key, val) {
+  manualScores[key] = parseInt(val, 10);
+  const names = getSubthemesForCategory(key);
+  if (!subScores[key]) subScores[key] = {};
+  names.forEach(name => {
+    if (typeof subScores[key][name] !== 'number') subScores[key][name] = manualScores[key];
+  });
+  applyTaskDrivenScores();
+  document.getElementById('val-' + key).textContent = scores[key];
+  document.getElementById('fill-' + key).style.width = scores[key] + '%';
+  saveCurrentScores();
+  saveSubScores();
+  drawRadar();
+  drawSubRadar(selectedCategoryKey);
+  buildScoreCards();
+  updateHeaderScore();
+}
+
+function resetScores() {
+  ALL_ITEMS.forEach(item => { manualScores[item.key] = 50; });
+  buildSubScoresFromStorage();
+  applyTaskDrivenScores();
+  saveCurrentScores();
+  saveSubScores();
+  buildSliders();
+  drawRadar();
+  drawSubRadar(selectedCategoryKey);
+  buildScoreCards();
+  updateHeaderScore();
+  showToast('Scores reset to 50');
+}
+
+// ════════════════════════════════════════════
+// RADAR CHART (pure SVG)
+// ════════════════════════════════════════════
+function drawRadar(data, label) {
+  const svg = document.getElementById('radar-svg');
+  svg.innerHTML = '';
+  const ns = 'http://www.w3.org/2000/svg';
+  const cx = 150, cy = 140, R = 108;
+  const items = ALL_ITEMS;
+  const n = items.length;
+  const d = data || scores;
+
+  function pt(i, r) {
+    const a = (Math.PI * 2 * i / n) - Math.PI / 2;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  }
+
+  // Grid rings
+  [0.2, 0.4, 0.6, 0.8, 1].forEach((f, ri) => {
+    const pts = Array.from({length: n}, (_, i) => pt(i, R * f).join(',')).join(' ');
+    const poly = document.createElementNS(ns, 'polygon');
+    poly.setAttribute('points', pts);
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', ri === 4 ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.05)');
+    poly.setAttribute('stroke-width', '1');
+    svg.appendChild(poly);
+    // Ring label
+    if (ri < 4) {
+      const [lx, ly] = pt(0, R * f);
+      const t = document.createElementNS(ns, 'text');
+      t.setAttribute('x', lx + 3); t.setAttribute('y', ly - 3);
+      t.setAttribute('font-size', '7'); t.setAttribute('fill', 'rgba(255,255,255,0.2)');
+      t.setAttribute('font-family', 'DM Mono, monospace');
+      t.textContent = Math.round(f * 100);
+      svg.appendChild(t);
+    }
+  });
+
+  // Axes
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pt(i, R);
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+    line.setAttribute('x2', x); line.setAttribute('y2', y);
+    line.setAttribute('stroke', 'rgba(255,255,255,0.06)');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+  }
+
+  // Data polygon
+  const dataPts = items.map((item, i) => pt(i, R * (d[item.key] / 100)));
+  const poly = document.createElementNS(ns, 'polygon');
+  poly.setAttribute('points', dataPts.map(p => p.join(',')).join(' '));
+  poly.setAttribute('fill', 'rgba(155,143,245,0.12)');
+  poly.setAttribute('stroke', 'rgba(155,143,245,0.7)');
+  poly.setAttribute('stroke-width', '1.5');
+  poly.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(poly);
+
+  // Dots
+  dataPts.forEach(([x, y], i) => {
+    const c = document.createElementNS(ns, 'circle');
+    c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', '3.5');
+    c.setAttribute('fill', items[i].color.replace('var(--', '').replace(')', ''));
+    // Use hardcoded fallback colors since SVG can't resolve CSS vars in setAttribute
+    const colorMap = {
+      'var(--fsiq)':'#9b8ff5','var(--fseq)':'#e87aad','var(--fssq)':'#5ecfb0',
+      'var(--fsaq)':'#f0826a','var(--str)':'#6aacf0','var(--psy)':'#f0b96a',
+      'var(--dec)':'#c084fc','var(--man)':'#e8b86d'
+    };
+    const colHex = colorMap[items[i].color] || '#9b8ff5';
+    c.setAttribute('fill', colHex);
+    c.setAttribute('stroke', '#0a0a0f');
+    c.setAttribute('stroke-width', '1.5');
+    svg.appendChild(c);
+  });
+
+  // Labels
+  items.forEach((item, i) => {
+    const [x, y] = pt(i, R + 20);
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', x); t.setAttribute('y', y);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('dominant-baseline', 'middle');
+    t.setAttribute('font-size', '9.5');
+    t.setAttribute('font-weight', '500');
+    t.setAttribute('font-family', 'DM Mono, monospace');
+    const colorMap2 = {
+      'var(--fsiq)':'#9b8ff5','var(--fseq)':'#e87aad','var(--fssq)':'#5ecfb0',
+      'var(--fsaq)':'#f0826a','var(--str)':'#6aacf0','var(--psy)':'#f0b96a',
+      'var(--dec)':'#c084fc','var(--man)':'#e8b86d'
+    };
+    t.setAttribute('fill', colorMap2[item.color] || '#9b8ff5');
+    t.textContent = item.label;
+    t.setAttribute('class', 'radar-label-clickable');
+    t.addEventListener('click', () => {
+      selectedCategoryKey = item.key;
+      drawSubRadar(item.key);
+      showToast(`Opened ${item.label} subthemes`);
+    });
+    svg.appendChild(t);
+  });
+
+  document.getElementById('radar-date').textContent = label || new Date().toLocaleDateString('ru-RU');
+}
+
+function ensureSubthemesForKey(key) {
+  if (!subScores[key]) subScores[key] = {};
+  const names = getSubthemesForCategory(key);
+  names.forEach(name => {
+    if (typeof subScores[key][name] !== 'number') subScores[key][name] = manualScores[key] || 50;
+  });
+}
+
+function drawSubRadar(key) {
+  ensureSubthemesForKey(key);
+  const svg = document.getElementById('sub-radar-svg');
+  const title = document.getElementById('sub-radar-title');
+  const hint = document.getElementById('sub-radar-hint');
+  const list = document.getElementById('subtheme-list');
+  if (!svg || !title || !hint || !list) return;
+  const item = getItemByKey(key);
+  if (!item) {
+    svg.innerHTML = '';
+    list.innerHTML = '';
+    return;
+  }
+  const subthemeNames = getSubthemesForCategory(key);
+  const values = subthemeNames.map(name => subScores[key][name] || 50);
+  title.textContent = `${item.label} subtheme hexagonal performance`;
+  hint.textContent = `${item.desc}`;
+  svg.innerHTML = '';
+  const ns = 'http://www.w3.org/2000/svg';
+  const cx = 150, cy = 128, R = 92;
+  const n = Math.max(3, subthemeNames.length);
+  function pt(i, r) {
+    const a = (Math.PI * 2 * i / n) - Math.PI / 2;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  }
+  [0.25, 0.5, 0.75, 1].forEach((f, idx) => {
+    const pts = Array.from({ length: n }, (_, i) => pt(i, R * f).join(',')).join(' ');
+    const poly = document.createElementNS(ns, 'polygon');
+    poly.setAttribute('points', pts);
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', idx === 3 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)');
+    poly.setAttribute('stroke-width', '1');
+    svg.appendChild(poly);
+  });
+  for (let i = 0; i < n; i++) {
+    const [x, y] = pt(i, R);
+    const line = document.createElementNS(ns, 'line');
+    line.setAttribute('x1', cx); line.setAttribute('y1', cy);
+    line.setAttribute('x2', x); line.setAttribute('y2', y);
+    line.setAttribute('stroke', 'rgba(255,255,255,0.06)');
+    line.setAttribute('stroke-width', '1');
+    svg.appendChild(line);
+  }
+  const dataPts = Array.from({ length: n }, (_, i) => pt(i, R * ((values[i] || 50) / 100)));
+  const poly = document.createElementNS(ns, 'polygon');
+  poly.setAttribute('points', dataPts.map(p => p.join(',')).join(' '));
+  poly.setAttribute('fill', 'rgba(155,143,245,0.16)');
+  poly.setAttribute('stroke', 'rgba(155,143,245,0.8)');
+  poly.setAttribute('stroke-width', '1.5');
+  poly.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(poly);
+  dataPts.forEach(([x, y]) => {
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+    dot.setAttribute('r', '3.2');
+    dot.setAttribute('fill', '#9b8ff5');
+    dot.setAttribute('stroke', '#0a0a0f');
+    dot.setAttribute('stroke-width', '1.2');
+    svg.appendChild(dot);
+  });
+  subthemeNames.forEach((name, i) => {
+    const [x, y] = pt(i, R + 18);
+    const t = document.createElementNS(ns, 'text');
+    t.setAttribute('x', x); t.setAttribute('y', y);
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('dominant-baseline', 'middle');
+    t.setAttribute('font-size', '8');
+    t.setAttribute('font-family', 'DM Mono, monospace');
+    t.setAttribute('fill', 'rgba(232,230,240,0.85)');
+    t.textContent = name.length > 14 ? name.slice(0, 14) + '…' : name;
+    svg.appendChild(t);
+  });
+  list.innerHTML = subthemeNames.map(name => {
+    const val = subScores[key][name] || 50;
+    return `<div class="subtheme-item">
+      <div class="subtheme-row">
+        <span class="subtheme-name">${name}</span>
+        <span class="subtheme-val" id="sub-val-${key}-${btoa(unescape(encodeURIComponent(name))).replace(/=/g, '')}">${val}</span>
+      </div>
+      <div class="subtheme-track">
+        <div class="subtheme-fill" id="sub-fill-${key}-${btoa(unescape(encodeURIComponent(name))).replace(/=/g, '')}" style="width:${val}%;background:${item.color};"></div>
+        <input type="range" min="0" max="100" step="1" value="${val}" oninput="onSubSlider('${key}', '${name.replace(/'/g, "\\'")}', this.value)">
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function onSubSlider(key, name, val) {
+  ensureSubthemesForKey(key);
+  const parsed = parseInt(val, 10);
+  subScores[key][name] = parsed;
+  const names = getSubthemesForCategory(key);
+  const avg = Math.round(names.reduce((acc, n) => acc + (subScores[key][n] || 0), 0) / names.length);
+  manualScores[key] = avg;
+  applyTaskDrivenScores();
+  saveSubScores();
+  saveCurrentScores();
+  const itemVal = document.getElementById('val-' + key);
+  const itemFill = document.getElementById('fill-' + key);
+  if (itemVal) itemVal.textContent = scores[key];
+  if (itemFill) itemFill.style.width = scores[key] + '%';
+  buildScoreCards();
+  updateHeaderScore();
+  drawRadar();
+  drawSubRadar(key);
+}
+
+// ════════════════════════════════════════════
+// SCORE CARDS
+// ════════════════════════════════════════════
+const TIERS = [
+  { min: 90, label: 'Exceptional', color: '#5ecfb0' },
+  { min: 75, label: 'Advanced',    color: '#9b8ff5' },
+  { min: 55, label: 'Proficient',  color: '#6aacf0' },
+  { min: 35, label: 'Developing',  color: '#f0b96a' },
+  { min: 0,  label: 'Emerging',    color: '#f0826a' },
+];
+
+function getTier(v) { return TIERS.find(t => v >= t.min); }
+
+function buildScoreCards() {
+  const colorMap = {
+    'var(--fsiq)':'#9b8ff5','var(--fseq)':'#e87aad','var(--fssq)':'#5ecfb0',
+    'var(--fsaq)':'#f0826a','var(--str)':'#6aacf0','var(--psy)':'#f0b96a',
+    'var(--dec)':'#c084fc','var(--man)':'#e8b86d'
+  };
+  // Show 4 main indices as cards
+  const main = CATEGORIES[0].items;
+  const container = document.getElementById('score-cards');
+  container.innerHTML = main.map(item => {
+    const v = scores[item.key];
+    const tier = getTier(v);
+    return `<div class="score-card">
+      <div class="score-card-label">${item.label}</div>
+      <div class="score-card-val" style="color:${colorMap[item.color] || '#9b8ff5'}">${v}</div>
+      <div class="score-card-sub">${tier.label}</div>
+    </div>`;
+  }).join('');
+}
+
+function updateHeaderScore() {
+  const vals = ALL_ITEMS.map(i => scores[i.key]);
+  const avg = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+  document.getElementById('header-overall').textContent = avg;
+}
+
+// ════════════════════════════════════════════
+// SAVE / HISTORY
+// ════════════════════════════════════════════
+function saveEntry() {
+  const hist = loadHistory();
+  const entry = {
+    id: Date.now(),
+    date: new Date().toLocaleDateString('ru-RU') + ' ' + new Date().toLocaleTimeString('ru-RU', {hour:'2-digit',minute:'2-digit'}),
+    scores: { ...scores },
+    avg: Math.round(ALL_ITEMS.map(i => scores[i.key]).reduce((a,b)=>a+b,0) / ALL_ITEMS.length)
+  };
+  hist.unshift(entry);
+  saveHistory(hist);
+  showToast('Snapshot saved!');
+  renderHistory();
+}
+
+function renderHistory() {
+  const hist = loadHistory();
+  const list = document.getElementById('history-list');
+  const countEl = document.getElementById('hist-count');
+  countEl.textContent = hist.length + ' saved';
+
+  if (hist.length === 0) {
+    list.innerHTML = '<div class="empty-state">No snapshots yet. Save your first assessment from the Assessment tab.</div>';
+    return;
+  }
+
+  const colorMap = {
+    fsiq:'#9b8ff5',fseq:'#e87aad',fssq:'#5ecfb0',fsaq:'#f0826a',
+    str:'#6aacf0',psy:'#f0b96a',dec:'#c084fc',man:'#e8b86d',
+    think:'#9b8ff5',reason:'#e87aad',misc:'#5ecfb0',fore:'#f0826a'
+  };
+
+  list.innerHTML = hist.map(entry => {
+    const bars = ALL_ITEMS.map(item =>
+      `<div class="hist-bar" style="height:${Math.max(3, entry.scores[item.key] * 0.24)}px;background:${colorMap[item.key]}"></div>`
+    ).join('');
+    return `<div class="history-entry">
+      <div class="hist-top">
+        <span class="hist-date">${entry.date}</span>
+        <span class="hist-score">${entry.avg} avg</span>
+      </div>
+      <div class="hist-bars">${bars}</div>
+      <div class="hist-actions">
+        <button class="hist-btn" onclick="loadEntry(${entry.id})">Load</button>
+        <button class="hist-btn danger" onclick="deleteEntry(${entry.id})">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function loadEntry(id) {
+  const hist = loadHistory();
+  const entry = hist.find(e => e.id === id);
+  if (!entry) return;
+  scores = { ...entry.scores };
+  saveCurrentScores();
+  buildSliders();
+  drawRadar(entry.scores, entry.date);
+  buildScoreCards();
+  updateHeaderScore();
+  switchTab('assess');
+  showToast('Snapshot loaded');
+}
+
+function deleteEntry(id) {
+  const hist = loadHistory().filter(e => e.id !== id);
+  saveHistory(hist);
+  renderHistory();
+  showToast('Deleted');
+}
+
+// ════════════════════════════════════════════
+// TASKS
+// ════════════════════════════════════════════
+function buildTaskFormOptions() {
+  const select = document.getElementById('task-category');
+  const oneDaySelect = document.getElementById('one-day-category');
+  if (!select || !oneDaySelect) return;
+  const options = ALL_ITEMS.map(item => `<option value="${item.key}">${item.label} — ${item.desc}</option>`).join('');
+  select.innerHTML = options;
+  oneDaySelect.innerHTML = options;
+  onTaskCategoryChange();
+  onOneDayCategoryChange();
+}
+
+function onTaskCategoryChange() {
+  const category = document.getElementById('task-category');
+  const subtheme = document.getElementById('task-subtheme');
+  if (!category || !subtheme) return;
+  const options = getSubthemesForCategory(category.value);
+  subtheme.innerHTML = options.map(opt => `<option value="${opt}">${opt}</option>`).join('');
+}
+
+function onOneDayCategoryChange() {
+  const category = document.getElementById('one-day-category');
+  const subtheme = document.getElementById('one-day-subtheme');
+  if (!category || !subtheme) return;
+  const options = getSubthemesForCategory(category.value);
+  subtheme.innerHTML = options.map(opt => `<option value="${opt}">${opt}</option>`).join('');
+}
+
+function addHabitTask() {
+  const titleEl = document.getElementById('task-title');
+  const categoryEl = document.getElementById('task-category');
+  const subthemeEl = document.getElementById('task-subtheme');
+  const title = (titleEl.value || '').trim();
+  if (!title) {
+    showToast('Введите название задачи');
+    return;
+  }
+  const tasks = loadTasksSafe();
+  tasks.unshift({
+    id: Date.now(),
+    title,
+    category: categoryEl.value,
+    subtheme: subthemeEl.value,
+    type: 'habit',
+    activeMonth: getPlannerMonth(),
+    doneDates: {},
+    oneDayDate: '',
+    done: false,
+    createdAt: isoDate(new Date())
+  });
+  saveTasks(tasks);
+  titleEl.value = '';
+  applyTaskDrivenScores();
+  saveCurrentScores();
+  renderTasks();
+  buildSliders();
+  drawRadar();
+  drawSubRadar(selectedCategoryKey);
+  buildScoreCards();
+  updateHeaderScore();
+  showToast('Habit added');
+}
+
+function addOneDayTask() {
+  const titleEl = document.getElementById('one-day-title');
+  const dateEl = document.getElementById('one-day-date');
+  const categoryEl = document.getElementById('one-day-category');
+  const subthemeEl = document.getElementById('one-day-subtheme');
+  const title = (titleEl.value || '').trim();
+  const oneDayDate = dateEl.value;
+  if (!title || !oneDayDate) {
+    showToast('Укажи название и дату');
+    return;
+  }
+  const tasks = loadTasksSafe();
+  tasks.unshift({
+    id: Date.now(),
+    title,
+    category: categoryEl.value,
+    subtheme: subthemeEl.value,
+    type: 'one-day',
+    activeMonth: oneDayDate.slice(0, 7),
+    doneDates: {},
+    oneDayDate,
+    done: false,
+    createdAt: isoDate(new Date())
+  });
+  saveTasks(tasks);
+  titleEl.value = '';
+  applyTaskDrivenScores();
+  saveCurrentScores();
+  renderTasks();
+  buildSliders();
+  drawRadar();
+  drawSubRadar(selectedCategoryKey);
+  buildScoreCards();
+  updateHeaderScore();
+  showToast('One-day plan added');
+}
+
+function toggleTaskDone(id) {
+  const tasks = loadTasksSafe().map(task => task.id === id ? { ...task, done: !task.done } : task);
+  saveTasks(tasks);
+  applyTaskDrivenScores();
+  saveCurrentScores();
+  renderTasks();
+  buildSliders();
+  drawRadar();
+  drawSubRadar(selectedCategoryKey);
+  buildScoreCards();
+  updateHeaderScore();
+}
+
+function deleteTask(id) {
+  const tasks = loadTasksSafe().filter(task => task.id !== id);
+  saveTasks(tasks);
+  applyTaskDrivenScores();
+  saveCurrentScores();
+  renderTasks();
+  buildSliders();
+  drawRadar();
+  drawSubRadar(selectedCategoryKey);
+  buildScoreCards();
+  updateHeaderScore();
+  showToast('Task deleted');
+}
+
+function toggleHabitByDate(id, dateStr) {
+  const tasks = loadTasksSafe().map(task => {
+    if (task.id !== id) return task;
+    const doneDates = { ...(task.doneDates || {}) };
+    doneDates[dateStr] = !doneDates[dateStr];
+    return { ...task, doneDates };
+  });
+  saveTasks(tasks);
+  applyTaskDrivenScores();
+  saveCurrentScores();
+  renderTasks();
+  buildSliders();
+  drawRadar();
+  drawSubRadar(selectedCategoryKey);
+  buildScoreCards();
+  updateHeaderScore();
+}
+
+function formatDateRu(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('ru-RU', { day:'2-digit', month:'long', year:'numeric' });
+}
+
+function renderMonthlyTracker(tasks, monthStr) {
+  const wrap = document.getElementById('month-table-wrap');
+  if (!wrap) return;
+  const habits = tasks.filter(t => t.type === 'habit' && t.activeMonth === monthStr);
+  if (!habits.length) {
+    wrap.innerHTML = '<div class="empty-state">No habits for this month. Add one on the left.</div>';
+    return;
+  }
+  const days = getDaysInMonth(monthStr);
+  const dayHeaders = Array.from({ length: days }, (_, i) => `<th>${i + 1}</th>`).join('');
+  const rows = habits.map(task => {
+    const item = getItemByKey(task.category);
+    const accent = item ? item.color : 'var(--accent)';
+    let completed = 0;
+    const checks = Array.from({ length: days }, (_, i) => {
+      const day = String(i + 1).padStart(2, '0');
+      const dateStr = `${monthStr}-${day}`;
+      const checked = !!(task.doneDates && task.doneDates[dateStr]);
+      if (checked) completed += 1;
+      return `<td><input class="day-check" type="checkbox" ${checked ? 'checked' : ''} onchange="toggleHabitByDate(${task.id}, '${dateStr}')"></td>`;
+    }).join('');
+    return `<tr>
+      <td>
+        <div style="font-size:11px;color:var(--text);">${task.title}</div>
+        <div style="font-size:9px;color:var(--muted);">
+          <span class="task-pill" style="border-color:${accent};color:${accent};">${item ? item.label : 'Custom'}</span>
+          <span class="task-pill">${task.subtheme}</span>
+          ${completed}/${days}
+        </div>
+      </td>
+      ${checks}
+    </tr>`;
+  }).join('');
+  wrap.innerHTML = `<table class="month-table">
+    <thead><tr><th>Habits (${monthStr})</th>${dayHeaders}</tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+  initMonthTableScroll();
+}
+
+function scrollMonthTable(delta) {
+  const wrap = document.getElementById('month-table-wrap');
+  if (!wrap) return;
+  const maxLeft = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+  const target = clamp(wrap.scrollLeft + delta, 0, maxLeft);
+  wrap.scrollTo({ left: target, behavior: 'smooth' });
+}
+
+function initMonthTableScroll() {
+  const wrap = document.getElementById('month-table-wrap');
+  if (!wrap || wrap.dataset.dragInit === '1') return;
+  wrap.dataset.dragInit = '1';
+  let isDown = false;
+  let startX = 0;
+  let scrollLeft = 0;
+  wrap.addEventListener('mousedown', (e) => {
+    isDown = true;
+    wrap.classList.add('dragging');
+    startX = e.pageX - wrap.offsetLeft;
+    scrollLeft = wrap.scrollLeft;
+  });
+  wrap.addEventListener('mouseleave', () => {
+    isDown = false;
+    wrap.classList.remove('dragging');
+  });
+  wrap.addEventListener('mouseup', () => {
+    isDown = false;
+    wrap.classList.remove('dragging');
+  });
+  wrap.addEventListener('mousemove', (e) => {
+    if (!isDown) return;
+    e.preventDefault();
+    const x = e.pageX - wrap.offsetLeft;
+    const walk = (x - startX) * 1.2;
+    wrap.scrollLeft = scrollLeft - walk;
+  });
+  wrap.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      wrap.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+}
+
+function renderDailyTasks() {
+  const list = document.getElementById('daily-list');
+  if (!list) return;
+  const dateEl = document.getElementById('daily-date');
+  const selectedDate = dateEl && dateEl.value ? dateEl.value : isoDate(new Date());
+  if (dateEl && !dateEl.value) dateEl.value = selectedDate;
+  const tasks = loadTasksSafe();
+  const habitsForDay = tasks.filter(t => t.type === 'habit' && t.activeMonth === selectedDate.slice(0, 7));
+  const oneDayForDay = tasks.filter(t => t.type === 'one-day' && t.oneDayDate === selectedDate);
+  if (!habitsForDay.length && !oneDayForDay.length) {
+    list.innerHTML = `<div class="empty-state">No tasks for ${formatDateRu(selectedDate)}.</div>`;
+    return;
+  }
+  const habitHtml = habitsForDay.map(task => {
+    const checked = !!(task.doneDates && task.doneDates[selectedDate]);
+    const item = getItemByKey(task.category);
+    const color = item ? item.color : 'var(--accent)';
+    return `<div class="task-item">
+      <div class="task-top">
+        <div class="task-title ${checked ? 'done' : ''}">${task.title}</div>
+        <input class="day-check" type="checkbox" ${checked ? 'checked' : ''} onchange="toggleHabitByDate(${task.id}, '${selectedDate}')">
+      </div>
+      <div class="task-meta">
+        <span class="task-pill" style="border-color:${color};color:${color};">${item ? item.label : 'Custom'}</span>
+        <span class="task-pill">${task.subtheme}</span>
+        Monthly habit
+      </div>
+    </div>`;
+  }).join('');
+  const oneDayHtml = oneDayForDay.map(task => {
+    const item = getItemByKey(task.category);
+    const color = item ? item.color : 'var(--accent)';
+    return `<div class="task-item">
+      <div class="task-top">
+        <div class="task-title ${task.done ? 'done' : ''}">${task.title}</div>
+        <button class="hist-btn" onclick="toggleTaskDone(${task.id})">${task.done ? 'Undone' : 'Done'}</button>
+      </div>
+      <div class="task-meta">
+        <span class="task-pill" style="border-color:${color};color:${color};">${item ? item.label : 'Custom'}</span>
+        <span class="task-pill">${task.subtheme}</span>
+        One-day plan
+      </div>
+      <div class="task-actions">
+        <button class="hist-btn danger" onclick="deleteTask(${task.id})">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+  list.innerHTML = habitHtml + oneDayHtml;
+}
+
+function onPlannerMonthChange() {
+  const month = getPlannerMonth();
+  const daily = document.getElementById('daily-date');
+  if (daily && (!daily.value || !daily.value.startsWith(month))) {
+    daily.value = `${month}-01`;
+  }
+  renderTasks();
+}
+
+function renderTasks() {
+  const countEl = document.getElementById('tasks-count');
+  if (!countEl) return;
+  const tasks = loadTasksSafe();
+  const month = getPlannerMonth();
+  const monthHabits = tasks.filter(t => t.type === 'habit' && t.activeMonth === month).length;
+  const monthOneDay = tasks.filter(t => t.type === 'one-day' && t.activeMonth === month).length;
+  countEl.textContent = `${monthHabits} habits / ${monthOneDay} one-day`;
+  renderHunterHud();
+  renderTaskInsights(tasks, month);
+  renderMonthlyTracker(tasks, month);
+  renderDailyTasks();
+}
+
+// ════════════════════════════════════════════
+// ABOUT / CATEGORIES
+// ════════════════════════════════════════════
+function buildAbout() {
+  const colorMap = {
+    'var(--fsiq)':'#9b8ff5','var(--fseq)':'#e87aad','var(--fssq)':'#5ecfb0',
+    'var(--fsaq)':'#f0826a','var(--str)':'#6aacf0','var(--psy)':'#f0b96a',
+    'var(--dec)':'#c084fc','var(--man)':'#e8b86d'
+  };
+  const grid = document.getElementById('about-grid');
+  grid.innerHTML = ALL_ITEMS.map(item => `
+    <div class="about-card" onclick="openCategoryDetail('${item.key}')">
+      <div class="about-card-name">
+        <span class="about-dot" style="background:${colorMap[item.color]||'#9b8ff5'}"></span>
+        ${item.label} — ${item.desc}
+      </div>
+      <div class="about-card-desc">${item.about}</div>
+    </div>
+  `).join('');
+}
+
+function openCategoryDetail(key) {
+  selectedAboutCategoryKey = key;
+  renderAboutDetail();
+}
+
+function closeCategoryDetail() {
+  selectedAboutCategoryKey = null;
+  renderAboutDetail();
+}
+
+function renderAboutDetail() {
+  const grid = document.getElementById('about-grid');
+  const detail = document.getElementById('about-detail');
+  if (!grid || !detail) return;
+  if (!selectedAboutCategoryKey) {
+    grid.style.display = 'grid';
+    detail.classList.remove('active');
+    detail.innerHTML = '';
+    return;
+  }
+  const item = getItemByKey(selectedAboutCategoryKey);
+  if (!item) return;
+  const fallback = {
+    title: `${item.label} knowledge map`,
+    sections: [{ title: 'Overview', items: [{ name: item.desc, desc: item.about }] }]
+  };
+  const data = CATEGORY_KNOWLEDGE[selectedAboutCategoryKey] || fallback;
+  const training = CATEGORY_TRAINING[selectedAboutCategoryKey] || [
+    'Use deliberate practice: define one measurable subskill and train it daily.',
+    'Track performance weekly and adjust load based on results.'
+  ];
+  const sectionsHtml = data.sections.map(section => `
+    <div class="detail-card">
+      <div class="detail-card-title">${section.title}</div>
+      <div class="detail-list">
+        ${section.items.map(entry => `
+          <div>
+            <div class="detail-item-title">${entry.name}</div>
+            <div class="detail-item-desc">${entry.desc}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+  detail.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <div class="detail-title">${item.label} — ${item.desc}</div>
+        <div class="detail-subtitle">${data.title}</div>
+      </div>
+      <button class="btn-ghost" onclick="closeCategoryDetail()">Back to all categories</button>
+    </div>
+    <div class="detail-sections">
+      ${sectionsHtml}
+      <div class="detail-card">
+        <div class="detail-card-title">How to improve</div>
+        <div class="detail-list">
+          ${training.map((tip, idx) => `
+            <div>
+              <div class="detail-item-title">Method ${idx + 1}</div>
+              <div class="detail-item-desc">${tip}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      ${(selectedAboutCategoryKey === 'dec' || selectedAboutCategoryKey === 'man') ? `
+      <div class="detail-card">
+        <div class="detail-card-title">Safety note</div>
+        <div class="detail-item-desc">
+          This section is for ethical communication and defensive awareness only.
+          Avoid harmful, deceptive, coercive, or exploitative use.
+        </div>
+      </div>` : ''}
+    </div>
+  `;
+  grid.style.display = 'none';
+  detail.classList.add('active');
+}
+
+// ════════════════════════════════════════════
+// TABS
+// ════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const names = ['assess','history','tasks','about','logic'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'history') renderHistory();
+  if (name === 'tasks') renderTasks();
+}
+
+// ════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════
+loadScores();
+buildSubScoresFromStorage();
+applyTaskDrivenScores();
+loadTasksSafe();
+checkDailyReset();
+buildSliders();
+drawRadar();
+drawSubRadar(selectedCategoryKey);
+buildScoreCards();
+buildAbout();
+updateHeaderScore();
+buildTaskFormOptions();
+const monthEl = document.getElementById('planner-month');
+const dailyEl = document.getElementById('daily-date');
+const oneDayDateEl = document.getElementById('one-day-date');
+if (monthEl) monthEl.value = isoMonth(new Date());
+if (dailyEl) dailyEl.value = isoDate(new Date());
+if (oneDayDateEl) oneDayDateEl.value = isoDate(new Date());
+renderTasks();
+</script>
+</body>
+</html>
